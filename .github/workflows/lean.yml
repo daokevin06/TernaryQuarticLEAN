@@ -1,0 +1,36 @@
+name: Lean
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: lean-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Restore the pinned library
+        id: deps
+        uses: actions/cache/restore@v5
+        with:
+          path: ./.lake
+          key: lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-deps
+          restore-keys: lake-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: false
+          use-github-cache: false
+          use-mathlib-cache: ${{ steps.deps.outputs.cache-matched-key == '' }}
+      - name: Cache dependencies on first build
+        if: steps.deps.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v5
+        with:
+          path: ./.lake
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - name: Compile all modules and audit dependencies
+        run: bash scripts/check.sh

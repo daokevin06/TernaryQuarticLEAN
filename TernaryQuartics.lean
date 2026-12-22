@@ -1,0 +1,2 @@
+import TernaryQuartics.Main
+import TernaryQuartics.Polynomial
